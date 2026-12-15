@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Brand from './Brand.jsx'
-import { supabase, supabaseConfigured } from './lib/supabase'
+import { supabase, supabaseConfigured, supabaseMissingVariables } from './lib/supabase'
 import './Admin.css'
 
 const planLabels = {
@@ -291,7 +291,7 @@ function Admin({ services }) {
 
         {!supabaseConfigured && (
           <div className="admin-notice" role="status">
-            Supabase todavía no está configurado. Copia <code>.env.example</code> a <code>.env.local</code>, añade la URL y la clave pública de tu proyecto, y sigue los pasos del README.
+            La versión publicada se compiló sin esta configuración de Supabase: <code>{supabaseMissingVariables.join(', ')}</code>. En Vercel, añade cada variable en **Settings → Environment Variables** para el entorno Production y crea un nuevo despliegue. <code>.env.example</code> es solo una plantilla de ejemplo; no se carga automáticamente.
           </div>
         )}
 
