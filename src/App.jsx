@@ -375,7 +375,7 @@ function App() {
           <a href="#servicios" onClick={closeMenu}>Servicios</a>
           <a href="#proceso" onClick={closeMenu}>Cómo trabajo</a>
           <a href="#preguntas" onClick={closeMenu}>Preguntas</a>
-          <a className="nav-admin-link" href="#admin" onClick={closeMenu}>Administrar precios</a>
+          <a className="nav-admin-link" href="#admin" onClick={closeMenu}>Admin</a>
           <a
             className="nav-cta"
             href={whatsappLink('Hola, quiero conversar sobre un proyecto.')}
@@ -644,7 +644,6 @@ function App() {
         <Brand className="footer-brand" />
         <p>Soluciones digitales hechas con intención.</p>
         <span>© {currentYear} NexoApp · Hecho para crecer contigo</span>
-        <a className="footer-admin-link" href="/#admin">Administrar precios</a>
       </footer>
 
       <a

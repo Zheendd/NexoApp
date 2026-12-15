@@ -1089,16 +1089,6 @@
   font-size: 9px;
 }
 
-.footer-admin-link {
-  color: #8a9088;
-  font-size: 9px;
-  text-decoration: none;
-}
-
-.footer-admin-link:hover {
-  color: #356b52;
-}
-
 .whatsapp-float {
   display: flex;
   align-items: center;
