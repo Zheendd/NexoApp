@@ -18,7 +18,7 @@ const requestStatuses = [
   { value: 'closed', label: 'Cerrada' },
 ]
 
-export default function Admin({ services }) {
+function Admin({ services }) {
   const [user, setUser] = useState(null)
   const [checkingSession, setCheckingSession] = useState(firebaseConfigured)
   const [email, setEmail] = useState('')
@@ -88,8 +88,14 @@ export default function Admin({ services }) {
       setError('')
       return
     }
+
     const detail = errors.map((item) => item.message).join('; ')
     setError(`No se pudieron cargar algunos datos: ${detail}`)
+  }
+
+  const loadAdminData = async () => {
+    const data = await fetchAdminData()
+    if (data) applyAdminData(data)
   }
 
   useEffect(() => {
@@ -215,7 +221,7 @@ export default function Admin({ services }) {
       }, { merge: true })
 
       setExchangeRate(nextRate === null ? '' : String(nextRate))
-      setMessage('Tasa de cambio actualizada correctamente.')
+      setMessage('Tasa de cambio actualizada. El catálogo convertirá los precios a CUP con este valor.')
     } catch (saveError) {
       setError(`No se pudo guardar la tasa: ${saveError.message}`)
     } finally {
@@ -241,7 +247,7 @@ export default function Admin({ services }) {
     }
   }
 
-  const handleSignOut = async () => {
+  const signOut = async () => {
     if (!auth) return
     try {
       await signOut(auth)
@@ -250,7 +256,7 @@ export default function Admin({ services }) {
     }
   }
 
-  const userIsAdmin = Boolean(user)
+  const isAdmin = Boolean(user)
   const getServiceTitle = (serviceId) => services.find((service) => service.id === serviceId)?.title
     ?? (serviceId === 'maintenance' ? 'Mantenimiento y soporte' : serviceId)
   const formatUsd = (value) => `$${Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })} USD`
@@ -274,198 +280,210 @@ export default function Admin({ services }) {
 
         {!firebaseConfigured && (
           <div className="admin-notice" role="status">
-            La versión publicada se compiló sin la configuración correcta de Firebase.
+            La versión publicada se compiló sin esta configuración de Firebase.
           </div>
         )}
 
         {firebaseConfigured && checkingSession && <p className="admin-muted">Verificando sesión…</p>}
 
         {firebaseConfigured && !checkingSession && !user && (
-          <form className="admin-form" onSubmit={signIn}>
-            <h2>Iniciar sesión</h2>
-            <p className="admin-muted">Introduce tus credenciales de administrador para continuar.</p>
-            {error && <div className="admin-error">{error}</div>}
-            <div className="admin-field">
-              <label htmlFor="email">Correo electrónico</label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                placeholder="tu@correo.com"
-              />
-            </div>
-            <div className="admin-field">
-              <label htmlFor="password">Contraseña</label>
-              <input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                placeholder="••••••••"
-              />
-            </div>
-            <button type="submit" className="admin-button">Entrar al panel</button>
+          <form className="admin-login" onSubmit={signIn}>
+            <label>
+              Correo electrónico
+              <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+            </label>
+            <label>
+              Contraseña
+              <input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />
+            </label>
+            <button disabled={!email || !password} type="submit">Iniciar sesión</button>
+            <p className="admin-muted">El acceso se gestiona mediante Firebase Auth; no hay registro público.</p>
           </form>
         )}
 
-        {firebaseConfigured && !checkingSession && user && (
-          <div className="admin-dashboard">
-            <div className="admin-user-bar">
-              <span>Conectado como <strong>{user.email}</strong></span>
-              <button type="button" className="admin-secondary-button" onClick={handleSignOut}>Cerrar sesión</button>
+        {firebaseConfigured && !checkingSession && isAdmin && (
+          <>
+            <div className="admin-session">
+              <span>Sesión: {user.email}</span>
+              <div>
+                <button className="admin-secondary-button" disabled={loadingData} onClick={() => {
+                  setLoadingData(true)
+                  loadAdminData()
+                }} type="button">
+                  {loadingData ? 'Actualizando…' : 'Actualizar datos'}
+                </button>
+                <button className="admin-secondary-button" onClick={signOut} type="button">Cerrar sesión</button>
+              </div>
             </div>
 
-            {error && <div className="admin-error">{error}</div>}
-            {message && <div className="admin-message">{message}</div>}
+            <form className="admin-rate-card" onSubmit={saveExchangeRate}>
+              <div>
+                <strong>Tasa del dólar</strong>
+                <span>Indica cuántos CUP equivalen a 1 USD. La web la usará para convertir los precios.</span>
+              </div>
+              <label>
+                <span>1 USD =</span>
+                <input
+                  aria-label="Tasa CUP por USD"
+                  min="0.01"
+                  onChange={(event) => setDraftExchangeRate(event.target.value)}
+                  placeholder="Tasa en CUP"
+                  step="0.01"
+                  type="number"
+                  value={draftExchangeRate}
+                />
+                <span>CUP</span>
+              </label>
+              <button disabled={savingId === 'rate'} type="submit">{savingId === 'rate' ? 'Guardando…' : 'Guardar tasa'}</button>
+            </form>
 
-            <div className="admin-tabs">
+            <div aria-label="Secciones de administración" className="admin-tabs" role="tablist">
               {tabs.map((tab) => (
                 <button
+                  aria-selected={activeTab === tab.id}
+                  className={activeTab === tab.id ? 'is-active' : ''}
+                  id={`tab-${tab.id}`}
                   key={tab.id}
-                  type="button"
-                  className={`admin-tab ${activeTab === tab.id ? 'active' : ''}`}
                   onClick={() => setActiveTab(tab.id)}
+                  role="tab"
+                  type="button"
                 >
                   {tab.label}
                 </button>
               ))}
             </div>
 
-            {loadingData && <p className="admin-muted">Cargando datos…</p>}
-
-            {!loadingData && activeTab === 'requests' && (
-              <div className="admin-section">
-                <h2>Solicitudes de clientes</h2>
-                {requests.length === 0 ? (
-                  <p className="admin-muted">Aún no hay solicitudes registradas.</p>
-                ) : (
-                  <div className="admin-requests-list">
-                    {requests.map((req) => (
-                      <div key={req.id} className="admin-request-card">
-                        <div className="admin-request-header">
-                          <div>
-                            <h3>{req.customer_name}</h3>
-                            <span className="admin-request-meta">
-                              {req.created_at ? new Date(req.created_at).toLocaleString() : ''} · WhatsApp: <a href={`https://wa.me/${req.whatsapp}`} target="_blank" rel="noreferrer">{req.whatsapp}</a>
-                            </span>
-                          </div>
-                          <select
-                            value={req.status || 'new'}
-                            onChange={(e) => updateRequestStatus(req, e.target.value)}
-                            disabled={savingId === `request:${req.id}`}
-                          >
-                            {requestStatuses.map((st) => (
-                              <option key={st.value} value={st.value}>{st.label}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <p className="admin-request-service">
-                          <strong>Servicio:</strong> {getServiceTitle(req.service_id)}
-                          {req.plan_id && req.plan_id !== 'included' ? ` (${planLabels[req.plan_id] || req.plan_id})` : ''}
-                        </p>
-                        {req.details && <p className="admin-request-details"><strong>Detalles:</strong> {req.details}</p>}
-                        <p className="admin-request-price">
-                          <strong>Precio estimado:</strong> {req.currency === 'CUP' ? formatCup(req.price_usd * (req.cup_per_usd || 1)) : formatUsd(req.price_usd)}
-                        </p>
+            {activeTab === 'requests' && (
+              <section aria-labelledby="tab-requests" className="admin-tab-content" role="tabpanel">
+                <div className="admin-section-heading">
+                  <div><h2>Solicitudes recibidas</h2><p>Los nuevos formularios de la web aparecen aquí.</p></div>
+                </div>
+                {loadingData && <p className="admin-muted">Cargando solicitudes…</p>}
+                {!loadingData && !requests.length && <p className="admin-empty">Todavía no hay solicitudes. Cuando un cliente complete el formulario, la verás aquí.</p>}
+                <div className="admin-request-list">
+                  {requests.map((request) => (
+                    <article className="admin-request-card" key={request.id}>
+                      <div className="admin-request-top">
+                        <div><h3>{request.customer_name}</h3><span>{request.created_at ? new Date(request.created_at).toLocaleString('es-CU') : ''}</span></div>
+                        <select
+                          aria-label={`Estado de solicitud de ${request.customer_name}`}
+                          disabled={savingId === `request:${request.id}`}
+                          onChange={(event) => updateRequestStatus(request, event.target.value)}
+                          value={request.status || 'new'}
+                        >
+                          {requestStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+                        </select>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                      <div className="admin-request-details">
+                        <span><b>Servicio</b>{getServiceTitle(request.service_id)}</span>
+                        <span><b>Plan</b>{planLabels[request.plan_id] ?? 'No seleccionado'}</span>
+                        <span><b>Precio de referencia</b>{request.currency === 'CUP' && request.cup_per_usd
+                          ? `${formatCup(Number(request.price_usd) * Number(request.cup_per_usd))} (${formatUsd(request.price_usd)})`
+                          : formatUsd(request.price_usd)}</span>
+                      </div>
+                      {request.details && <p className="admin-request-message">{request.details}</p>}
+                      <a className="admin-contact-link" href={`https://wa.me/${request.whatsapp ? request.whatsapp.replace(/\D/g, '') : ''}`} rel="noreferrer" target="_blank">
+                        Contactar por WhatsApp · {request.whatsapp}
+                      </a>
+                    </article>
+                  ))}
+                </div>
+              </section>
             )}
 
-            {!loadingData && activeTab === 'services' && (
-              <div className="admin-section">
-                <h2>Precios de servicios</h2>
-                <div className="admin-settings-grid">
-                  <form className="admin-rate-form" onSubmit={saveExchangeRate}>
-                    <h3>Tasa de cambio (CUP por 1 USD)</h3>
-                    <p className="admin-muted">Permite calcular el equivalente en pesos cubanos en la web.</p>
-                    <div className="admin-field">
-                      <input
-                        type="number"
-                        step="any"
-                        value={draftExchangeRate}
-                        onChange={(e) => setDraftExchangeRate(e.target.value)}
-                        placeholder="Ej. 320"
-                      />
-                    </div>
-                    <button type="submit" className="admin-button" disabled={savingId === 'rate'}>
-                      {savingId === 'rate' ? 'Guardando…' : 'Guardar tasa'}
-                    </button>
-                  </form>
+            {activeTab === 'services' && (
+              <section aria-labelledby="tab-services" className="admin-tab-content" role="tabpanel">
+                <div className="admin-section-heading">
+                  <div><h2>Servicios del catálogo</h2><p>Estos servicios y sus muestras se muestran en la página pública. Los precios se guardan en USD y se convierten a CUP con la tasa configurada.</p></div>
                 </div>
-
-                <div className="admin-prices-list">
+                <div className="admin-price-list">
                   {services.map((service) => (
-                    <div key={service.id} className="admin-price-row">
-                      <div>
-                        <h3>{service.title}</h3>
-                        <p className="admin-muted">{service.description}</p>
-                      </div>
-                      <div className="admin-price-input-group">
+                    <form
+                      className="admin-price-row"
+                      key={service.id}
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        saveServicePrice(service)
+                      }}
+                    >
+                      <div className="admin-service-name"><strong>{service.title}</strong><span>{service.description}</span></div>
+                      <div className="admin-price-controls">
                         <span>$</span>
                         <input
+                          aria-label={`Precio USD de ${service.title}`}
+                          min="0"
+                          onChange={(event) => setDraftPrices((current) => ({ ...current, [service.id]: event.target.value }))}
+                          step="0.01"
                           type="number"
-                          step="any"
-                          value={draftPrices[service.id] ?? ''}
-                          onChange={(e) => setDraftPrices({ ...draftPrices, [service.id]: e.target.value })}
+                          value={draftPrices[service.id] ?? prices[service.id] ?? service.price}
                         />
                         <span>USD</span>
-                        <button
-                          type="button"
-                          className="admin-secondary-button"
-                          onClick={() => saveServicePrice(service)}
-                          disabled={savingId === `service:${service.id}`}
-                        >
+                        <small className="admin-price-equivalent">
+                          {exchangeRate
+                            ? `≈ ${formatCup(Number(draftPrices[service.id] ?? prices[service.id] ?? service.price) * Number(exchangeRate))}`
+                            : 'Configura la tasa para ver CUP'}
+                        </small>
+                        <button disabled={savingId === `service:${service.id}`} type="submit">
                           {savingId === `service:${service.id}` ? 'Guardando…' : 'Guardar'}
                         </button>
                       </div>
-                    </div>
+                    </form>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
 
-            {!loadingData && activeTab === 'plans' && (
-              <div className="admin-section">
-                <h2>Planes de mantenimiento</h2>
-                <div className="admin-prices-list">
-                  {['monthly', 'annual'].map((planId) => (
-                    <div key={planId} className="admin-price-row">
-                      <div>
-                        <h3>{planLabels[planId]}</h3>
-                        <p className="admin-muted">Tarifa de soporte y mantenimiento {planId === 'monthly' ? 'mensual' : 'anual'}.</p>
-                      </div>
-                      <div className="admin-price-input-group">
+            {activeTab === 'plans' && (
+              <section aria-labelledby="tab-plans" className="admin-tab-content" role="tabpanel">
+                <div className="admin-section-heading">
+                  <div><h2>Planes de mantenimiento</h2><p>El proyecto incluye 3 meses. Configura los precios USD de las opciones mensuales y anuales posteriores.</p></div>
+                </div>
+                <div className="admin-price-list">
+                  <div className="admin-price-row admin-included-row">
+                    <div className="admin-service-name"><strong>3 meses incluidos</strong><span>Cambios y mantenimiento básico después del lanzamiento.</span></div>
+                    <span className="admin-included-label">Incluido</span>
+                  </div>
+                  {[
+                    { id: 'monthly', title: 'Plan mensual', period: 'por mes' },
+                    { id: 'annual', title: 'Plan anual', period: 'por año' },
+                  ].map((plan) => (
+                    <form
+                      className="admin-price-row"
+                      key={plan.id}
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        savePlanPrice(plan.id)
+                      }}
+                    >
+                      <div className="admin-service-name"><strong>{plan.title}</strong><span>Precio de mantenimiento {plan.period}.</span></div>
+                      <div className="admin-price-controls">
                         <span>$</span>
                         <input
+                          aria-label={`Precio USD de ${plan.title}`}
+                          min="0"
+                          onChange={(event) => setDraftPlanPrices((current) => ({ ...current, [plan.id]: event.target.value }))}
+                          step="0.01"
                           type="number"
-                          step="any"
-                          value={draftPlanPrices[planId] ?? ''}
-                          onChange={(e) => setDraftPlanPrices({ ...draftPlanPrices, [planId]: e.target.value })}
+                          value={draftPlanPrices[plan.id] ?? planPrices[plan.id]}
                         />
                         <span>USD</span>
-                        <button
-                          type="button"
-                          className="admin-secondary-button"
-                          onClick={() => savePlanPrice(planId)}
-                          disabled={savingId === `plan:${planId}`}
-                        >
-                          {savingId === `plan:${planId}` ? 'Guardando…' : 'Guardar'}
+                        <button disabled={savingId === `plan:${plan.id}`} type="submit">
+                          {savingId === `plan:${plan.id}` ? 'Guardando…' : 'Guardar'}
                         </button>
                       </div>
-                    </div>
+                    </form>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
-          </div>
+          </>
         )}
+
+        {error && <p className="admin-feedback is-error" role="alert">{error}</p>}
+        {message && <p className="admin-feedback is-success" role="status">{message}</p>}
       </section>
     </main>
   )
 }
+
+export default Admin
