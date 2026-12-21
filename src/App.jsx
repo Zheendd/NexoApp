@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Admin from './Admin.jsx'
 import Brand from './Brand.jsx'
-import { db, firebaseConfigured } from './lib/firebase'
-import { collection, getDocs, doc, getDoc, addDoc } from 'firebase/firestore'
+import { sql, neonConfigured } from './lib/neon'
 import './App.css'
 
 const phoneNumber = '5355731721'
@@ -228,28 +227,24 @@ function App() {
   const [requestState, setRequestState] = useState({ loading: false, error: '', message: '' })
   const [isAdminPage, setIsAdminPage] = useState(window.location.hash === '#admin')
   const [priceNotice, setPriceNotice] = useState(
-    firebaseConfigured
+    neonConfigured
       ? ''
-      : 'Precios de referencia. El catálogo editable estará disponible al conectar Firebase.',
+      : 'Precios de referencia. El catálogo editable estará disponible al conectar Neon.',
   )
 
   const fetchCatalog = useCallback(async () => {
-    if (!firebaseConfigured || !db) return null
+    if (!neonConfigured || !sql) return null
     try {
-      const [pricesSnap, settingsSnap, plansSnap] = await Promise.all([
-        getDocs(collection(db, 'service_prices')),
-        getDoc(doc(db, 'site_settings', 'general')),
-        getDocs(collection(db, 'maintenance_plans')),
+      const [pricesResult, settingsResult, plansResult] = await Promise.all([
+        sql`SELECT service_id, price FROM service_prices`,
+        sql`SELECT cup_per_usd FROM site_settings WHERE id = 1 LIMIT 1`,
+        sql`SELECT plan_id, price_usd FROM maintenance_plans`,
       ])
 
-      const serviceData = pricesSnap.docs.map(d => ({ service_id: d.id, ...d.data() }))
-      const settingsData = settingsSnap.exists() ? settingsSnap.data() : null
-      const plansData = plansSnap.docs.map(d => ({ plan_id: d.id, ...d.data() }))
-
       return [
-        { data: serviceData, error: null },
-        { data: settingsData, error: null },
-        { data: plansData, error: null },
+        { data: pricesResult, error: null },
+        { data: settingsResult[0] || null, error: null },
+        { data: plansResult, error: null },
       ]
     } catch (err) {
       return [
@@ -324,10 +319,10 @@ function App() {
 
   const submitRequest = async (event) => {
     event.preventDefault()
-    if (!db) {
+    if (!sql) {
       setRequestState({
         loading: false,
-        error: 'El formulario de solicitudes requiere conexión con Firebase. Puedes contactarme directamente por WhatsApp.',
+        error: 'El formulario de solicitudes requiere conexión con Neon. Puedes contactarme directamente por WhatsApp.',
         message: '',
       })
       return
@@ -341,18 +336,10 @@ function App() {
 
     setRequestState({ loading: true, error: '', message: '' })
     try {
-      await addDoc(collection(db, 'service_requests'), {
-        customer_name: requestForm.customerName.trim(),
-        whatsapp: requestForm.whatsapp.trim(),
-        service_id: requestForm.serviceId,
-        plan_id: requestForm.planId,
-        details: requestForm.details.trim(),
-        currency,
-        price_usd: priceUsd,
-        cup_per_usd: currency === 'CUP' ? exchangeRate : null,
-        status: 'new',
-        created_at: new Date().toISOString(),
-      })
+      await sql`
+        INSERT INTO service_requests (customer_name, whatsapp, service_id, plan_id, details, currency, price_usd, cup_per_usd, status)
+        VALUES (${requestForm.customerName.trim()}, ${requestForm.whatsapp.trim()}, ${requestForm.serviceId}, ${requestForm.planId}, ${requestForm.details.trim()}, ${currency}, ${priceUsd}, ${currency === 'CUP' ? exchangeRate : null}, 'new')
+      `
 
       setRequestState({
         loading: false,

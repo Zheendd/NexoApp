@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import Brand from './Brand.jsx'
-import { db, auth, firebaseConfigured } from './lib/firebase'
-import { collection, getDocs, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth'
+import { sql, neonConfigured } from './lib/neon'
 import './Admin.css'
 
 const planLabels = {
@@ -20,7 +18,7 @@ const requestStatuses = [
 
 function Admin({ services }) {
   const [user, setUser] = useState(null)
-  const [checkingSession, setCheckingSession] = useState(firebaseConfigured)
+  const [checkingSession, setCheckingSession] = useState(neonConfigured)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [prices, setPrices] = useState({})
@@ -34,27 +32,24 @@ function Admin({ services }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [savingId, setSavingId] = useState('')
-  const [loadingData, setLoadingData] = useState(firebaseConfigured)
+  const [loadingData, setLoadingData] = useState(neonConfigured)
 
   const fetchAdminData = async () => {
-    if (!db) return null
+    if (!sql) return null
     try {
-      const [pricesSnap, settingsSnap, plansSnap, requestsSnap] = await Promise.all([
-        getDocs(collection(db, 'service_prices')),
-        getDoc(doc(db, 'site_settings', 'general')),
-        getDocs(collection(db, 'maintenance_plans')),
-        getDocs(collection(db, 'service_requests')),
+      const [serviceResult, settingsResult, plansResult, requestsResult] = await Promise.all([
+        sql`SELECT service_id, price FROM service_prices`,
+        sql`SELECT cup_per_usd FROM site_settings WHERE id = 1 LIMIT 1`,
+        sql`SELECT plan_id, price_usd FROM maintenance_plans`,
+        sql`SELECT id, customer_name, whatsapp, service_id, plan_id, details, currency, price_usd, cup_per_usd, status, created_at FROM service_requests ORDER BY created_at DESC`,
       ])
 
-      const serviceResult = { data: pricesSnap.docs.map(d => ({ service_id: d.id, ...d.data() })), error: null }
-      const settingsResult = { data: settingsSnap.exists() ? settingsSnap.data() : null, error: null }
-      const plansResult = { data: plansSnap.docs.map(d => ({ plan_id: d.id, ...d.data() })), error: null }
-      
-      const requestsData = requestsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-      requestsData.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
-      const requestsResult = { data: requestsData, error: null }
-
-      return { serviceResult, settingsResult, plansResult, requestsResult }
+      return {
+        serviceResult: { data: serviceResult, error: null },
+        settingsResult: { data: settingsResult[0] || null, error: null },
+        plansResult: { data: plansResult, error: null },
+        requestsResult: { data: requestsResult, error: null },
+      }
     } catch (err) {
       return {
         serviceResult: { data: null, error: err },
@@ -99,25 +94,19 @@ function Admin({ services }) {
   }
 
   useEffect(() => {
-    if (!auth) return undefined
-
-    let active = true
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (!active) return
-      setUser(currentUser)
-      setCheckingSession(false)
-      setMessage('')
-      setError('')
-    })
-
-    return () => {
-      active = false
-      unsubscribe()
+    const savedUser = localStorage.getItem('nexo_admin')
+    if (savedUser) {
+      try {
+        setUser(JSON.parse(savedUser))
+      } catch {
+        localStorage.removeItem('nexo_admin')
+      }
     }
+    setCheckingSession(false)
   }, [])
 
   useEffect(() => {
-    if (!db || !user) return undefined
+    if (!neonConfigured || !user) return undefined
 
     let active = true
     fetchAdminData()
@@ -137,18 +126,21 @@ function Admin({ services }) {
 
   const signIn = async (event) => {
     event.preventDefault()
-    if (!auth) return
     setError('')
     setMessage('')
-    try {
-      await signInWithEmailAndPassword(auth, email, password)
-    } catch (signInError) {
-      setError(`No se pudo iniciar sesión: ${signInError.message}`)
+    // Contraseña de administrador por defecto (puedes cambiarla en el código o usar 'admin123')
+    const adminPass = import.meta.env.VITE_ADMIN_PASSWORD || 'admin123'
+    if (password === adminPass) {
+      const adminUser = { email: email || 'admin@nexo.com' }
+      setUser(adminUser)
+      localStorage.setItem('nexo_admin', JSON.stringify(adminUser))
+    } else {
+      setError('Contraseña de administrador incorrecta.')
     }
   }
 
   const saveServicePrice = async (service) => {
-    if (!db) return
+    if (!sql) return
     const nextPrice = Number(draftPrices[service.id])
     if (!Number.isFinite(nextPrice) || nextPrice < 0) {
       setError('Escribe un precio válido, igual o mayor que cero.')
@@ -160,10 +152,11 @@ function Admin({ services }) {
     setError('')
     setMessage('')
     try {
-      await setDoc(doc(db, 'service_prices', service.id), {
-        price: nextPrice,
-        updated_at: new Date().toISOString()
-      }, { merge: true })
+      await sql`
+        UPDATE service_prices 
+        SET price = ${nextPrice}, updated_at = NOW() 
+        WHERE service_id = ${service.id}
+      `
 
       setPrices((current) => ({ ...current, [service.id]: String(nextPrice) }))
       setDraftPrices((current) => ({ ...current, [service.id]: String(nextPrice) }))
@@ -176,7 +169,7 @@ function Admin({ services }) {
   }
 
   const savePlanPrice = async (planId) => {
-    if (!db) return
+    if (!sql) return
     const nextPrice = Number(draftPlanPrices[planId])
     if (!Number.isFinite(nextPrice) || nextPrice < 0) {
       setError('Escribe un precio válido para el plan, igual o mayor que cero.')
@@ -187,10 +180,11 @@ function Admin({ services }) {
     setError('')
     setMessage('')
     try {
-      await setDoc(doc(db, 'maintenance_plans', planId), {
-        price_usd: nextPrice,
-        updated_at: new Date().toISOString()
-      }, { merge: true })
+      await sql`
+        UPDATE maintenance_plans 
+        SET price_usd = ${nextPrice}, updated_at = NOW() 
+        WHERE plan_id = ${planId}
+      `
 
       setPlanPrices((current) => ({ ...current, [planId]: String(nextPrice) }))
       setDraftPlanPrices((current) => ({ ...current, [planId]: String(nextPrice) }))
@@ -204,7 +198,7 @@ function Admin({ services }) {
 
   const saveExchangeRate = async (event) => {
     event.preventDefault()
-    if (!db) return
+    if (!sql) return
     const nextRate = draftExchangeRate === '' ? null : Number(draftExchangeRate)
     if (nextRate !== null && (!Number.isFinite(nextRate) || nextRate <= 0)) {
       setError('La tasa debe ser un número mayor que cero (CUP por 1 USD).')
@@ -215,10 +209,11 @@ function Admin({ services }) {
     setError('')
     setMessage('')
     try {
-      await setDoc(doc(db, 'site_settings', 'general'), {
-        cup_per_usd: nextRate,
-        updated_at: new Date().toISOString()
-      }, { merge: true })
+      await sql`
+        UPDATE site_settings 
+        SET cup_per_usd = ${nextRate}, updated_at = NOW() 
+        WHERE id = 1
+      `
 
       setExchangeRate(nextRate === null ? '' : String(nextRate))
       setMessage('Tasa de cambio actualizada. El catálogo convertirá los precios a CUP con este valor.')
@@ -230,12 +225,16 @@ function Admin({ services }) {
   }
 
   const updateRequestStatus = async (request, status) => {
-    if (!db) return
+    if (!sql) return
     setSavingId(`request:${request.id}`)
     setError('')
     setMessage('')
     try {
-      await updateDoc(doc(db, 'service_requests', request.id), { status })
+      await sql`
+        UPDATE service_requests 
+        SET status = ${status} 
+        WHERE id = ${request.id}
+      `
       setRequests((current) => current.map((item) => (
         item.id === request.id ? { ...item, status } : item
       )))
@@ -247,13 +246,9 @@ function Admin({ services }) {
     }
   }
 
-  const signOut = async () => {
-    if (!auth) return
-    try {
-      await signOut(auth)
-    } catch (signOutError) {
-      setError(`No se pudo cerrar sesión: ${signOutError.message}`)
-    }
+  const signOut = () => {
+    localStorage.removeItem('nexo_admin')
+    setUser(null)
   }
 
   const isAdmin = Boolean(user)
@@ -278,30 +273,30 @@ function Admin({ services }) {
         <h1>Panel de administración</h1>
         <p className="admin-intro">Gestiona tus solicitudes, servicios y precios desde un mismo lugar.</p>
 
-        {!firebaseConfigured && (
+        {!neonConfigured && (
           <div className="admin-notice" role="status">
-            La versión publicada se compiló sin esta configuración de Firebase.
+            La versión publicada se compiló sin esta configuración de Neon.
           </div>
         )}
 
-        {firebaseConfigured && checkingSession && <p className="admin-muted">Verificando sesión…</p>}
+        {neonConfigured && checkingSession && <p className="admin-muted">Verificando sesión…</p>}
 
-        {firebaseConfigured && !checkingSession && !user && (
+        {neonConfigured && !checkingSession && !user && (
           <form className="admin-login" onSubmit={signIn}>
             <label>
               Correo electrónico
-              <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+              <input autoComplete="username" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} placeholder="admin@nexo.com" />
             </label>
             <label>
-              Contraseña
-              <input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />
+              Contraseña de Administrador
+              <input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} required type="password" value={password} placeholder="admin123" />
             </label>
-            <button disabled={!email || !password} type="submit">Iniciar sesión</button>
-            <p className="admin-muted">El acceso se gestiona mediante Firebase Auth; no hay registro público.</p>
+            <button disabled={!password} type="submit">Iniciar sesión</button>
+            <p className="admin-muted">Contraseña por defecto: <code>admin123</code> (puedes cambiarla en las variables de entorno).</p>
           </form>
         )}
 
-        {firebaseConfigured && !checkingSession && isAdmin && (
+        {neonConfigured && !checkingSession && isAdmin && (
           <>
             <div className="admin-session">
               <span>Sesión: {user.email}</span>
@@ -445,7 +440,7 @@ function Admin({ services }) {
                   </div>
                   {[
                     { id: 'monthly', title: 'Plan mensual', period: 'por mes' },
-                    { id: 'annual', title: 'Plan anual', period: 'por año' },
+                    { id: 'annual', title: 'Plan anual', period: 'por year' },
                   ].map((plan) => (
                     <form
                       className="admin-price-row"
