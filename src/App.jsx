@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import Admin from './Admin.jsx'
 import Brand from './Brand.jsx'
-import { supabase, supabaseConfigured } from './lib/supabase'
+import { db, firebaseConfigured } from './lib/firebase'
+import { collection, getDocs, doc, getDoc, addDoc } from 'firebase/firestore'
 import './App.css'
 
 const phoneNumber = '5355731721'
@@ -227,18 +228,36 @@ function App() {
   const [requestState, setRequestState] = useState({ loading: false, error: '', message: '' })
   const [isAdminPage, setIsAdminPage] = useState(window.location.hash === '#admin')
   const [priceNotice, setPriceNotice] = useState(
-    supabaseConfigured
+    firebaseConfigured
       ? ''
-      : 'Precios de referencia. El catálogo editable estará disponible al conectar Supabase.',
+      : 'Precios de referencia. El catálogo editable estará disponible al conectar Firebase.',
   )
 
   const fetchCatalog = useCallback(async () => {
-    if (!supabaseConfigured || !supabase) return null
-    return Promise.all([
-      supabase.from('service_prices').select('service_id, price'),
-      supabase.from('site_settings').select('cup_per_usd').eq('id', 1).maybeSingle(),
-      supabase.from('maintenance_plans').select('plan_id, price_usd'),
-    ])
+    if (!firebaseConfigured || !db) return null
+    try {
+      const [pricesSnap, settingsSnap, plansSnap] = await Promise.all([
+        getDocs(collection(db, 'service_prices')),
+        getDoc(doc(db, 'site_settings', 'general')),
+        getDocs(collection(db, 'maintenance_plans')),
+      ])
+
+      const serviceData = pricesSnap.docs.map(d => ({ service_id: d.id, ...d.data() }))
+      const settingsData = settingsSnap.exists() ? settingsSnap.data() : null
+      const plansData = plansSnap.docs.map(d => ({ plan_id: d.id, ...d.data() }))
+
+      return [
+        { data: serviceData, error: null },
+        { data: settingsData, error: null },
+        { data: plansData, error: null },
+      ]
+    } catch (err) {
+      return [
+        { data: null, error: err },
+        { data: null, error: err },
+        { data: null, error: err },
+      ]
+    }
   }, [])
 
   const applyCatalog = useCallback(([serviceResult, settingsResult, plansResult]) => {
@@ -305,10 +324,10 @@ function App() {
 
   const submitRequest = async (event) => {
     event.preventDefault()
-    if (!supabase) {
+    if (!db) {
       setRequestState({
         loading: false,
-        error: 'El formulario de solicitudes requiere que el administrador conecte Supabase. Puedes contactarme directamente por WhatsApp.',
+        error: 'El formulario de solicitudes requiere conexión con Firebase. Puedes contactarme directamente por WhatsApp.',
         message: '',
       })
       return
@@ -321,37 +340,38 @@ function App() {
       : Number(prices[requestForm.serviceId] ?? selectedService?.price ?? 0)
 
     setRequestState({ loading: true, error: '', message: '' })
-    const { error } = await supabase.from('service_requests').insert({
-      customer_name: requestForm.customerName.trim(),
-      whatsapp: requestForm.whatsapp.trim(),
-      service_id: requestForm.serviceId,
-      plan_id: requestForm.planId,
-      details: requestForm.details.trim(),
-      currency,
-      price_usd: priceUsd,
-      cup_per_usd: currency === 'CUP' ? exchangeRate : null,
-    })
+    try {
+      await addDoc(collection(db, 'service_requests'), {
+        customer_name: requestForm.customerName.trim(),
+        whatsapp: requestForm.whatsapp.trim(),
+        service_id: requestForm.serviceId,
+        plan_id: requestForm.planId,
+        details: requestForm.details.trim(),
+        currency,
+        price_usd: priceUsd,
+        cup_per_usd: currency === 'CUP' ? exchangeRate : null,
+        status: 'new',
+        created_at: new Date().toISOString(),
+      })
 
-    if (error) {
       setRequestState({
         loading: false,
-        error: `No se pudo enviar la solicitud: ${error.message}. También puedes escribirme por WhatsApp.`,
+        error: '',
+        message: '¡Solicitud enviada! Te contactaré por WhatsApp para conversar los detalles.',
+      })
+      setRequestForm((current) => ({
+        ...current,
+        customerName: '',
+        whatsapp: '',
+        details: '',
+      }))
+    } catch (err) {
+      setRequestState({
+        loading: false,
+        error: `No se pudo enviar la solicitud: ${err.message}. También puedes escribirme por WhatsApp.`,
         message: '',
       })
-      return
     }
-
-    setRequestState({
-      loading: false,
-      error: '',
-      message: '¡Solicitud enviada! Te contactaré por WhatsApp para conversar los detalles.',
-    })
-    setRequestForm((current) => ({
-      ...current,
-      customerName: '',
-      whatsapp: '',
-      details: '',
-    }))
   }
 
   if (isAdminPage) {
