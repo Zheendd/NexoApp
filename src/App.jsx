@@ -228,58 +228,133 @@ function formatPrice(value, currency) {
   }).format(value)
 }
 
+/* ---------- Muestras visuales simples y limpias ---------- */
 function ServiceSample({ type, title }) {
   return (
     <div aria-label={`Muestra ilustrativa de ${escapeHtml(title)}`} className={`service-sample sample-${type}`} role="img">
-      {type === 'mobile' ? (
-        <div className="sample-phone">
-          <div className="sample-phone-camera" />
-          <div className="sample-app-head"><i /><span>Mi negocio</span><b>•••</b></div>
-          <div className="sample-app-hero"><span>TODO EN UN LUGAR</span><b>Tu negocio,<br />en tu móvil.</b><i /></div>
-          <div className="sample-app-label">Accesos rápidos</div>
-          <div className="sample-app-grid"><i>▦</i><i>◷</i><i>♙</i><i>⌂</i></div>
-          <div className="sample-app-tab"><i /><i /><i /><i /></div>
+      <div className="sample-frame">
+        <div className="sample-header">
+          <div className="sample-dot sample-dot-red" />
+          <div className="sample-dot sample-dot-yellow" />
+          <div className="sample-dot sample-dot-green" />
         </div>
-      ) : (
-        <div className="sample-browser">
-          <div className="sample-browser-top"><i /><i /><i /><span>{type === 'store' ? 'tienda.com' : 'mi-negocio.com'}</span></div>
+        <div className="sample-body">
+          {type === 'mobile' && (
+            <div className="sample-mobile">
+              <div className="sample-screen">
+                <div className="sample-header-bar">
+                  <span>Mi negocio</span>
+                  <span>•••</span>
+                </div>
+                <div className="sample-content">
+                  <span>TODO EN UN LUGAR</span>
+                  <b>Tu negocio,<br />en tu móvil.</b>
+                </div>
+                <div className="sample-grid">
+                  <span>▦</span><span>◷</span><span>♙</span><span>⌂</span>
+                </div>
+              </div>
+            </div>
+          )}
           {type === 'web' && (
-            <div className="sample-web">
-              <div className="sample-web-nav"><b>ESTUDIO</b><i /><i /><i /></div>
-              <div className="sample-web-hero"><div><small>BIENVENIDO A</small><b>Tu espacio<br />favorito.</b><i /></div><span>✿</span></div>
-              <div className="sample-web-foot"><i /><i /><i /></div>
+            <div className="sample-browser-view">
+              <div className="sample-browser-bar">
+                <span>mi-negocio.com</span>
+              </div>
+              <div className="sample-content">
+                <small>BIENVENIDO A</small>
+                <b>Tu espacio<br />favorito.</b>
+              </div>
             </div>
           )}
           {type === 'store' && (
-            <div className="sample-store">
-              <div className="sample-store-nav"><b>CASA VERDE</b><i /><i /><i /></div>
-              <div className="sample-store-heading"><small>HECHO CON CARIÑO</small><b>Pequeños detalles,<br />grandes momentos.</b><i /></div>
-              <div className="sample-products"><span><i>✿</i><b>Ramo silvestre</b></span><span><i>◈</i><b>Jarrón artesanal</b></span><span><i>❋</i><b>Kit regalo</b></span></div>
+            <div className="sample-browser-view">
+              <div className="sample-browser-bar">
+                <span>tienda.com</span>
+              </div>
+              <div className="sample-content">
+                <small>HECHO CON CARIÑO</small>
+                <b>Pequeños detalles,<br />grandes momentos.</b>
+              </div>
+              <div className="sample-products">
+                <span>✿</span><span>Ramo silvestre</span>
+                <span>◈</span><span>Jarrón artesanal</span>
+                <span>❋</span><span>Kit regalo</span>
+              </div>
             </div>
           )}
           {type === 'booking' && (
-            <div className="sample-booking">
-              <div className="sample-booking-title"><b>Reserva tu turno</b><small>Selecciona un horario</small></div>
-              <div className="sample-calendar"><b>LUN</b><b>MAR</b><b>MIE</b><b>JUE</b><b>VIE</b><i>16</i><i>17</i><i>18</i><i>19</i><i>20</i><i>23</i><i>24</i><i>25</i><i>26</i><i>27</i></div>
-              <div className="sample-times"><i>10:00</i><i>11:30</i><b>14:00</b><i>16:00</i></div>
+            <div className="sample-browser-view">
+              <div className="sample-browser-bar">
+                <span>reservas.com</span>
+              </div>
+              <div className="sample-content">
+                <b>Reserva tu turno</b>
+                <small>Selecciona un horario</small>
+              </div>
+              <div className="sample-calendar">
+                <span>LUN</span><span>MAR</span><span>MIE</span><span>JUE</span><span>VIE</span>
+                <span>16</span><span>17</span><span>18</span><span>19</span><span>20</span>
+                <span>23</span><span>24</span><span>25</span><span>26</span><span>27</span>
+              </div>
+              <div className="sample-times">
+                <span>10:00</span><span>11:30</span><span className="active">14:00</span><span>16:00</span>
+              </div>
             </div>
           )}
           {type === 'dashboard' && (
-            <div className="sample-dashboard">
-              <aside><b>◈</b><i /><i /><i /><i /></aside>
-              <div className="sample-dash-content"><b>Resumen general</b><div className="sample-stat-row"><i /><i /><i /></div>              <div className="sample-chart"><i /><i /><i /><i /><i /><i /><i /></div></div>
+            <div className="sample-browser-view">
+              <div className="sample-browser-bar">
+                <span>panel.com</span>
+              </div>
+              <div className="sample-dashboard">
+                <aside className="sample-sidebar">
+                  <span>◈</span><span>▦</span><span>◷</span><span>♙</span>
+                </aside>
+                <div className="sample-dash-content">
+                  <b>Resumen general</b>
+                  <div className="sample-stats">
+                    <span>▦</span><span>◷</span><span>♙</span>
+                  </div>
+                  <div className="sample-chart">
+                    <span>▱</span><span>▱</span><span>▱</span><span>▱</span><span>▱</span><span>▱</span><span>▱</span>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
           {type === 'maintenance' && (
-            <div className="sample-maintenance">
-              <div className="sample-maintenance-title"><i>✓</i><span><b>Todo está al día</b><small>Tu web funciona correctamente</small></span></div>
-              <div className="sample-maintenance-line"><i /><span><b>Actualizaciones</b><small>Completadas</small></span><b>✓</b></div>
-              <div className="sample-maintenance-line"><i /><span><b>Copia de seguridad</b><small>Hoy, 09:30</small></span><b>✓</b></div>
-              <div className="sample-health"><i /><span>Estado del sitio</span><b>Excelente</b></div>
+            <div className="sample-browser-view">
+              <div className="sample-browser-bar">
+                <span>soporte.com</span>
+              </div>
+              <div className="sample-content">
+                <div className="sample-status-ok">
+                  <span>✓</span>
+                  <div>
+                    <b>Todo está al día</b>
+                    <small>Tu web funciona correctamente</small>
+                  </div>
+                </div>
+                <div className="sample-line">
+                  <span>✓</span>
+                  <div>
+                    <b>Actualizaciones</b>
+                    <small>Completadas</small>
+                  </div>
+                </div>
+                <div className="sample-line">
+                  <span>✓</span>
+                  <div>
+                    <b>Copia de seguridad</b>
+                    <small>Hoy, 09:30</small>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
-      )}
+      </div>
     </div>
   )
 }
