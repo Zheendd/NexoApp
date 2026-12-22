@@ -128,14 +128,16 @@ function Admin({ services }) {
     event.preventDefault()
     setError('')
     setMessage('')
-    // Contraseña de administrador por defecto (puedes cambiarla en el código o usar 'admin123')
-    const adminPass = import.meta.env.VITE_ADMIN_PASSWORD || 'admin123'
-    if (password === adminPass) {
-      const adminUser = { email: email || 'admin@nexo.com' }
+    
+    const targetEmail = 'abraham.alarcon.estevez@gmail.com'
+    const targetPass = 'OnePiece*05'
+
+    if (email.trim().toLowerCase() === targetEmail && password === targetPass) {
+      const adminUser = { email: targetEmail }
       setUser(adminUser)
       localStorage.setItem('nexo_admin', JSON.stringify(adminUser))
     } else {
-      setError('Contraseña de administrador incorrecta.')
+      setError('Correo o contraseña de administrador incorrectos.')
     }
   }
 

@@ -7,6 +7,18 @@ import './App.css'
 const phoneNumber = '5355731721'
 const currentYear = new Date().getFullYear()
 
+/* ---------- Sanitización contra XSS ---------- */
+function escapeHtml(unsafe) {
+  if (typeof unsafe !== 'string') return ''
+  return unsafe
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+}
+
+/* ---------- Servicios ---------- */
 const services = [
   {
     id: 'websites',
@@ -39,7 +51,7 @@ const services = [
     icon: 'calendar',
     title: 'Reservas y turnos',
     description:
-      'Organiza las citas de tu salón de manicura, restaurante o negocio sin depender de mensajes perdidos.',
+      'Organiza las citas de tu salón, restaurante o negocio sin depender de mensajes perdidos.',
     price: '180',
     unit: 'proyecto',
     preview: 'booking',
@@ -68,6 +80,67 @@ const services = [
     unit: 'proyecto',
     preview: 'dashboard',
     features: ['Funciones personalizadas', 'Panel de gestión', 'Escalable contigo'],
+  },
+  // Nuevos servicios enfocados en negocios y empresas cubanas
+  {
+    id: 'paladar-website',
+    number: '06',
+    icon: 'shop',
+    title: 'Web para Paladares y Restaurantes',
+    description:
+      'Carta digital, reservas de mesa, entrega a domicilio y galería de platos para que tu paladar llegue a más clientes.',
+    price: '200',
+    unit: 'proyecto',
+    preview: 'store',
+    features: ['Carta digital', 'Reservas online', 'Delivery y takeaway'],
+  },
+  {
+    id: 'artesanias-store',
+    number: '07',
+    icon: 'web',
+    title: 'Tienda de Artesanías y Productos Locales',
+    description:
+      'Vende tus creaciones artesanales, productos de la huerta urbana o manufacturas cubanas con una tienda online lista para recibir pedidos.',
+    price: '250',
+    unit: 'proyecto',
+    preview: 'web',
+    features: ['Catálogo de productos', 'Pagos por transferencia', 'Envío a provincias'],
+  },
+  {
+    id: 'casa-particular-bookings',
+    number: '08',
+    icon: 'calendar',
+    title: 'Reservas para Casas Particulares',
+    description:
+      'Sistema de reservas directo para tu casa particular, con calendario de disponibilidad y confirmación automática por WhatsApp.',
+    price: '180',
+    unit: 'proyecto',
+    preview: 'booking',
+    features: ['Calendario de habitaciones', 'Reserva directa', 'Tarifas por temporada'],
+  },
+  {
+    id: 'cuentapropista-web',
+    number: '09',
+    icon: 'code',
+    title: 'Página de Presentación para Cuentapropistas',
+    description:
+      'Una web elegante y sencilla para barberías, talleres mecánicos, costureras y pequeños emprendimientos que quieren mostrarse con profesionalismo.',
+    price: '150',
+    unit: 'proyecto',
+    preview: 'web',
+    features: ['Información de contacto', 'Servicios y precios', 'Ubicación y mapa'],
+  },
+  {
+    id: 'bodega-inventory',
+    number: '10',
+    icon: 'dashboard',
+    title: 'Gestión de Inventario para Bodegas y Tiendas',
+    description:
+      'Sistema ligero para controlar productos, ventas diarias y stock de tu bodega o tienda por cuenta propia, accesible desde cualquier dispositivo.',
+    price: '350',
+    unit: 'proyecto',
+    preview: 'dashboard',
+    features: ['Control de stock', 'Registro de ventas', 'Reportes sencillos'],
   },
 ]
 
@@ -120,6 +193,7 @@ function Icon({ name, className = '' }) {
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></>,
     phone: <><rect x="6" y="2.5" width="12" height="19" rx="2" /><path d="M10 18.5h4" /></>,
     code: <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" /></>,
+    dashboard: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18" /></>,
     spark: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z" /></>,
     arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
     check: <path d="m5 12 4 4L19 6" />,
@@ -145,7 +219,7 @@ function Icon({ name, className = '' }) {
 }
 
 function whatsappLink(message) {
-  return `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`
+  return `https://wa.me/${phoneNumber}?text=${encodeURIComponent(escapeHtml(message))}`
 }
 
 function formatPrice(value, currency) {
@@ -156,7 +230,7 @@ function formatPrice(value, currency) {
 
 function ServiceSample({ type, title }) {
   return (
-    <div aria-label={`Muestra ilustrativa de ${title}`} className={`service-sample sample-${type}`} role="img">
+    <div aria-label={`Muestra ilustrativa de ${escapeHtml(title)}`} className={`service-sample sample-${type}`} role="img">
       {type === 'mobile' ? (
         <div className="sample-phone">
           <div className="sample-phone-camera" />
@@ -210,6 +284,22 @@ function ServiceSample({ type, title }) {
   )
 }
 
+function Toast({ message, type, onRemove }) {
+  if (!message) return null
+  return (
+    <div
+      className={`toast toast-${type}`}
+      role="alert"
+      aria-live="polite"
+      style={{ animation: 'slideIn 0.3s ease forwards' }}
+    >
+      <span className="toast-icon">{type === 'success' ? '✓' : '!'}</span>
+      <span className="toast-message">{escapeHtml(message)}</span>
+      <button aria-label="Cerrar notificación" className="toast-close" onClick={onRemove} type="button">×</button>
+    </div>
+  )
+}
+
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [openFaq, setOpenFaq] = useState(0)
@@ -225,12 +315,18 @@ function App() {
     details: '',
   })
   const [requestState, setRequestState] = useState({ loading: false, error: '', message: '' })
+  const [toast, setToast] = useState(null)
   const [isAdminPage, setIsAdminPage] = useState(window.location.hash === '#admin')
   const [priceNotice, setPriceNotice] = useState(
     neonConfigured
       ? ''
       : 'Precios de referencia. El catálogo editable estará disponible al conectar Neon.',
   )
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 5000)
+  }
 
   const fetchCatalog = useCallback(async () => {
     if (!neonConfigured || !sql) return null
@@ -338,7 +434,7 @@ function App() {
     try {
       await sql`
         INSERT INTO service_requests (customer_name, whatsapp, service_id, plan_id, details, currency, price_usd, cup_per_usd, status)
-        VALUES (${requestForm.customerName.trim()}, ${requestForm.whatsapp.trim()}, ${requestForm.serviceId}, ${requestForm.planId}, ${requestForm.details.trim()}, ${currency}, ${priceUsd}, ${currency === 'CUP' ? exchangeRate : null}, 'new')
+        VALUES (${escapeHtml(requestForm.customerName.trim())}, ${escapeHtml(requestForm.whatsapp.trim())}, ${requestForm.serviceId}, ${requestForm.planId}, ${escapeHtml(requestForm.details.trim())}, ${currency}, ${priceUsd}, ${currency === 'CUP' ? exchangeRate : null}, 'new')
       `
 
       setRequestState({
@@ -346,6 +442,7 @@ function App() {
         error: '',
         message: '¡Solicitud enviada! Te contactaré por WhatsApp para conversar los detalles.',
       })
+      showToast('Solicitud enviada correctamente', 'success')
       setRequestForm((current) => ({
         ...current,
         customerName: '',
@@ -355,9 +452,10 @@ function App() {
     } catch (err) {
       setRequestState({
         loading: false,
-        error: `No se pudo enviar la solicitud: ${err.message}. También puedes escribirme por WhatsApp.`,
+        error: `No se pudo enviar la solicitud. También puedes escribirme por WhatsApp.`,
         message: '',
       })
+      showToast('No se pudo enviar la solicitud', 'error')
     }
   }
 
@@ -367,6 +465,7 @@ function App() {
 
   return (
     <div className="site-shell">
+      {toast && <Toast message={toast.message} type={toast.type} onRemove={() => setToast(null)} />}
       <header className="site-header">
         <Brand onClick={closeMenu} />
         <button
@@ -451,146 +550,192 @@ function App() {
 
         <section aria-label="Ventajas" className="benefit-strip">
           <p>IDEAS QUE SE CONVIERTEN EN SOLUCIONES</p>
-          <div><span>✳</span> Diseño pensado para tus clientes</div>
-          <div><span>✳</span> Comunicación directa</div>
-          <div><span>✳</span> Precios claros desde el inicio</div>
+          <div className="benefit-item"><span className="benefit-icon">✳</span>Diseño pensado para tus clientes</div>
+          <div className="benefit-item"><span className="benefit-icon">✳</span>Comunicación directa</div>
+          <div className="benefit-item"><span className="benefit-icon">✳</span>Precios claros desde el inicio</div>
         </section>
 
-        <section className="services-section section-wrap" id="servicios">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">LO QUE PUEDO HACER POR TI</p>
-              <h2>Soluciones digitales<br />para <span>hacerte crecer.</span></h2>
+        <section className="section" id="servicios">
+          <div className="section-inner">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">LO QUE PUEDO HACER POR TI</p>
+                <h2>Soluciones digitales<br />para <span>hacerte crecer.</span></h2>
+              </div>
+              <p className="section-intro">Cada negocio es distinto. Elige un punto de partida y adaptemos juntos la solución a lo que realmente necesitas.</p>
             </div>
-            <p className="section-intro">Cada negocio es distinto. Elige un punto de partida y adaptemos juntos la solución a lo que realmente necesitas.</p>
-          </div>
 
-          <div className="currency-toolbar">
-            <div>
-              <strong>Ver precios en</strong>
-              {exchangeRate
-                ? <span>1 USD = {formatPrice(exchangeRate, 'CUP')} CUP</span>
-                : <span>La tasa CUP se habilitará cuando el administrador la configure.</span>}
+            <div className="currency-toolbar">
+              <div>
+                <strong>Ver precios en</strong>
+                {exchangeRate
+                  ? <span>1 USD = {formatPrice(exchangeRate, 'CUP')} CUP</span>
+                  : <span>La tasa CUP se habilitará cuando el administrador la configure.</span>}
+              </div>
+              <div aria-label="Moneda de precios" className="currency-switch" role="group">
+                <button aria-pressed={currency === 'USD'} onClick={() => setCurrency('USD')} type="button">USD</button>
+                <button
+                  aria-pressed={currency === 'CUP'}
+                  disabled={!exchangeRate}
+                  onClick={() => setCurrency('CUP')}
+                  type="button"
+                >
+                  CUP
+                </button>
+              </div>
             </div>
-            <div aria-label="Moneda de precios" className="currency-switch" role="group">
-              <button aria-pressed={currency === 'USD'} onClick={() => setCurrency('USD')} type="button">USD</button>
-              <button
-                aria-pressed={currency === 'CUP'}
-                disabled={!exchangeRate}
-                onClick={() => setCurrency('CUP')}
-                type="button"
-              >
-                CUP
-              </button>
-            </div>
-          </div>
 
-          <div className="service-grid">
-            {services.map((service) => (
-              <article className={service.featured ? 'service-card featured' : 'service-card'} key={service.number}>
-                {service.featured && <span className="popular-tag">MÁS SOLICITADO</span>}
-                <ServiceSample title={service.title} type={service.preview} />
-                <div className="service-topline">
-                  <span className="service-icon"><Icon name={service.icon} /></span>
-                  <span className="service-number">{service.number}</span>
-                </div>
-                <h3>{service.title}</h3>
-                <p className="service-description">{service.description}</p>
-                <ul className="service-features">
-                  {service.features.map((feature) => <li key={feature}><Icon name="check" />{feature}</li>)}
-                </ul>
-                <div className="service-bottom">
-                  <p className="price-label">Desde <span className="price-currency">{currency === 'USD' ? '$' : ''}</span><strong>{formatPrice(priceInCurrency(Number(prices[service.id] ?? service.price)), displayedCurrency)}</strong><span className="price-unit"> {displayedCurrency} / {service.unit}</span></p>
+            <div className="services-grid">
+              {services.map((service) => (
+                <article className={service.featured ? 'service-card featured' : 'service-card'} key={service.id}>
+                  <div className="service-number">{service.number}</div>
+                  <ServiceSample title={service.title} type={service.preview} />
+                  <div className="service-topline">
+                    <span className="service-icon"><Icon name={service.icon} /></span>
+                  </div>
+                  <h3>{escapeHtml(service.title)}</h3>
+                  <p className="service-description">{escapeHtml(service.description)}</p>
+                  <ul className="service-features">
+                    {service.features.map((feature) => (
+                      <li key={feature} className="service-feature"><Icon name="check" />{escapeHtml(feature)}</li>
+                    ))}
+                  </ul>
+                  <div className="service-price">
+                    <span className="price">{currency === 'USD' ? '$' : ''}{formatPrice(priceInCurrency(Number(prices[service.id] ?? service.price)), displayedCurrency)}</span>
+                    <span className="unit">{displayedCurrency} / {service.unit}</span>
+                  </div>
                   <button
-                    aria-label={`Solicitar ${service.title}`}
+                    aria-label={`Solicitar ${escapeHtml(service.title)}`}
                     className="service-link"
                     onClick={() => scrollToRequestForm(service.id)}
                     type="button"
                   >
                     <Icon name="arrow" />
                   </button>
-                </div>
-              </article>
-            ))}
+                  {service.featured && <span className="popular-tag">MÁS SOLICITADO</span>}
+                </article>
+              ))}
+            </div>
+
+            <div className="cta-strip">
+              <h2>¿Tienes una idea para tu negocio?</h2>
+              <p>Hablemos sobre tu proyecto y te preparo una propuesta sin compromiso.</p>
+              <a
+                className="button button-primary"
+                href={whatsappLink('Hola, quiero solicitar una cotización para mi negocio.')}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Empezar conversación <Icon name="arrow" />
+              </a>
+            </div>
+
+            <div className="payment-note"><span>↗</span><p><strong>Acepto pagos por transferencia.</strong> Los precios en CUP se calculan con la tasa actual configurada. El importe final se confirma antes de comenzar.</p></div>
+            {priceNotice && <p className="price-note" role="status">{priceNotice}</p>}
+            {!priceNotice && <p className="price-note">Precios iniciales orientativos. Cada proyecto se cotiza según sus funciones y alcance.</p>}
+
+            <section aria-labelledby="maintenance-title" className="plans-section">
+              <div className="plans-heading">
+                <div><p className="eyebrow">SEGUIMOS CONTIGO DESPUÉS DEL LANZAMIENTO</p><h3 id="maintenance-title">Mantenimiento y soporte</h3></div>
+                <p>Todos los proyectos incluyen 3 meses de cambios y mantenimiento. Después, puedes continuar mes a mes o con un plan anual.</p>
+              </div>
+              <div className="plans-grid">
+                {maintenancePlans.map((plan) => {
+                  const price = planPrices[plan.id] ?? plan.price
+                  return (
+                    <article className={`plan-card ${plan.id === 'included' ? 'plan-included' : ''}`} key={plan.id}>
+                      <span className="plan-badge">{plan.id === 'included' ? 'INCLUIDO' : plan.id === 'annual' ? '12 MESES' : 'FLEXIBLE'}</span>
+                      <h3>{escapeHtml(plan.title)}</h3>
+                      <p>{escapeHtml(plan.description)}</p>
+                      <div className="plan-price">
+                        {plan.id === 'included'
+                          ? <strong>Sin costo adicional</strong>
+                          : <><span>{currency === 'USD' ? '$' : ''}</span><strong>{formatPrice(priceInCurrency(Number(price)), displayedCurrency)}</strong><small>{displayedCurrency} / {plan.period.replace('por ', '')}</small></>}
+                      </div>
+                      <div className="plan-features">
+                        {plan.id === 'monthly' && (
+                          <>
+                            <div className="plan-feature"><Icon name="check" />Soporte mensual</div>
+                            <div className="plan-feature"><Icon name="check" />Actualizaciones incluidas</div>
+                          </>
+                        )}
+                        {plan.id === 'annual' && (
+                          <>
+                            <div className="plan-feature"><Icon name="check" />Soporte anual prioritario</div>
+                            <div className="plan-feature"><Icon name="check" />Mantenimiento completo</div>
+                            <div className="plan-feature"><Icon name="check" />Mejor precio del año</div>
+                          </>
+                        )}
+                      </div>
+                      <button className="button button-secondary plan-button" onClick={() => scrollToRequestForm(plan.id === 'included' ? 'websites' : 'maintenance', plan.id)} type="button">
+                        {plan.id === 'included' ? 'Solicitar un proyecto' : 'Consultar este plan'} <Icon name="arrow" />
+                      </button>
+                      {plan.id === 'included' && <span className="plan-badge plan-badge-included">INCLUIDO EN TU PROYECTO</span>}
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+
+            <section aria-labelledby="request-title" className="request-section" id="solicitar">
+              <div className="request-copy">
+                <p className="eyebrow">CUÉNTAME QUÉ NECESITAS</p>
+                <h3 id="request-title">Solicita tu proyecto</h3>
+                <p>Déjame tus datos y me pondré en contacto contigo por WhatsApp para definir la propuesta.</p>
+                <div className="request-transfer"><span>✓</span> Acepto pagos por transferencia bancaria.</div>
+                <a href={whatsappLink('Hola, quiero consultar por un servicio.')} rel="noreferrer" target="_blank">¿Prefieres WhatsApp? Escríbeme directamente <Icon name="arrow" /></a>
+              </div>
+              <form className="contact-form" onSubmit={submitRequest}>
+                <label>
+                  Tu nombre
+                  <input autoComplete="name" maxLength="100" minLength="2" onChange={(event) => setRequestForm((current) => ({ ...current, customerName: event.target.value }))} required value={requestForm.customerName} />
+                </label>
+                <label>
+                  Tu WhatsApp
+                  <input autoComplete="tel" maxLength="40" minLength="6" onChange={(event) => setRequestForm((current) => ({ ...current, whatsapp: event.target.value }))} placeholder="+53 ..." required value={requestForm.whatsapp} />
+                </label>
+                <label>
+                  Servicio que te interesa
+                  <select
+                    onChange={(event) => setRequestForm((current) => ({
+                      ...current,
+                      serviceId: event.target.value,
+                      planId: event.target.value === 'maintenance' ? 'monthly' : 'included',
+                    }))}
+                    value={requestForm.serviceId}
+                  >
+                    {services.map((service) => <option key={service.id} value={service.id}>{escapeHtml(service.title)}</option>)}
+                    <option value="maintenance">Solo mantenimiento y soporte</option>
+                  </select>
+                </label>
+                <label>
+                  Plan de mantenimiento
+                  <select onChange={(event) => setRequestForm((current) => ({ ...current, planId: event.target.value }))} value={requestForm.planId}>
+                    {maintenancePlans.map((plan) => <option key={plan.id} value={plan.id}>{escapeHtml(plan.title)}</option>)}
+                  </select>
+                </label>
+                <label className="request-details">
+                  Cuéntame un poco más
+                  <textarea maxLength="2000" onChange={(event) => setRequestForm((current) => ({ ...current, details: event.target.value }))} placeholder="¿Qué te gustaría crear para tu negocio?" rows="3" value={requestForm.details} />
+                </label>
+                <button className="button button-primary request-submit" disabled={requestState.loading} type="submit">
+                  {requestState.loading ? 'Enviando…' : 'Enviar solicitud'} <Icon name="arrow" />
+                </button>
+                {requestState.error && <p className="request-feedback is-error" role="alert">{escapeHtml(requestState.error)}</p>}
+                {requestState.message && <p className="request-feedback is-success" role="status">{escapeHtml(requestState.message)}</p>}
+              </form>
+            </section>
           </div>
-          <div className="payment-note"><span>↗</span><p><strong>Acepto pagos por transferencia.</strong> Los precios en CUP se calculan con la tasa actual configurada. El importe final se confirma antes de comenzar.</p></div>
-          {priceNotice && <p className="price-note" role="status">{priceNotice}</p>}
-          {!priceNotice && <p className="price-note">Precios iniciales orientativos. Cada proyecto se cotiza según sus funciones y alcance.</p>}
-
-          <section aria-labelledby="maintenance-title" className="plans-section">
-            <div className="plans-heading">
-              <div><p className="eyebrow">SEGUIMOS CONTIGO DESPUÉS DEL LANZAMIENTO</p><h3 id="maintenance-title">Mantenimiento y soporte</h3></div>
-              <p>Todos los proyectos incluyen 3 meses de cambios y mantenimiento. Después, puedes continuar mes a mes o con un plan anual.</p>
-            </div>
-            <div className="plan-grid">
-              {maintenancePlans.map((plan) => {
-                const price = planPrices[plan.id] ?? plan.price
-                return (
-                  <article className={`plan-card ${plan.id === 'included' ? 'plan-included' : ''}`} key={plan.id}>
-                    <span className="plan-badge">{plan.id === 'included' ? 'INCLUIDO EN TU PROYECTO' : plan.id === 'annual' ? '12 MESES' : 'FLEXIBLE'}</span>
-                    <h4>{plan.title}</h4>
-                    <p>{plan.description}</p>
-                    <div className="plan-price">
-                      {plan.id === 'included'
-                        ? <strong>Sin costo adicional</strong>
-                        : <><span>{currency === 'USD' ? '$' : ''}</span><strong>{formatPrice(priceInCurrency(Number(price)), displayedCurrency)}</strong><small>{displayedCurrency} / {plan.period.replace('por ', '')}</small></>}
-                    </div>
-                    <button className="plan-button" onClick={() => scrollToRequestForm(plan.id === 'included' ? 'websites' : 'maintenance', plan.id)} type="button">
-                      {plan.id === 'included' ? 'Solicitar un proyecto' : 'Consultar este plan'} <Icon name="arrow" />
-                    </button>
-                  </article>
-                )
-              })}
-            </div>
-          </section>
-
-          <section aria-labelledby="request-title" className="request-section" id="solicitar">
-            <div className="request-copy">
-              <p className="eyebrow">CUÉNTAME QUÉ NECESITAS</p>
-              <h3 id="request-title">Solicita tu proyecto</h3>
-              <p>Déjame tus datos y me pondré en contacto contigo por WhatsApp para definir la propuesta.</p>
-              <div className="request-transfer"><span>✓</span> Acepto pagos por transferencia bancaria.</div>
-              <a href={whatsappLink('Hola, quiero consultar por un servicio.')} rel="noreferrer" target="_blank">¿Prefieres WhatsApp? Escríbeme directamente <Icon name="arrow" /></a>
-            </div>
-            <form className="request-form" onSubmit={submitRequest}>
-              <label>Tu nombre<input autoComplete="name" maxLength="100" minLength="2" onChange={(event) => setRequestForm((current) => ({ ...current, customerName: event.target.value }))} required value={requestForm.customerName} /></label>
-              <label>Tu WhatsApp<input autoComplete="tel" maxLength="40" minLength="6" onChange={(event) => setRequestForm((current) => ({ ...current, whatsapp: event.target.value }))} placeholder="+53 ..." required value={requestForm.whatsapp} /></label>
-              <label>Servicio que te interesa
-                <select
-                  onChange={(event) => setRequestForm((current) => ({
-                    ...current,
-                    serviceId: event.target.value,
-                    planId: event.target.value === 'maintenance' ? 'monthly' : 'included',
-                  }))}
-                  value={requestForm.serviceId}
-                >
-                  {services.map((service) => <option key={service.id} value={service.id}>{service.title}</option>)}
-                  <option value="maintenance">Solo mantenimiento y soporte</option>
-                </select>
-              </label>
-              <label>Plan de mantenimiento
-                <select onChange={(event) => setRequestForm((current) => ({ ...current, planId: event.target.value }))} value={requestForm.planId}>
-                  {maintenancePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.title}</option>)}
-                </select>
-              </label>
-              <label className="request-details">Cuéntame un poco más<textarea maxLength="2000" onChange={(event) => setRequestForm((current) => ({ ...current, details: event.target.value }))} placeholder="¿Qué te gustaría crear para tu negocio?" rows="3" value={requestForm.details} /></label>
-              <button className="button button-primary request-submit" disabled={requestState.loading} type="submit">
-                {requestState.loading ? 'Enviando…' : 'Enviar solicitud'} <Icon name="arrow" />
-              </button>
-              {requestState.error && <p className="request-feedback is-error" role="alert">{requestState.error}</p>}
-              {requestState.message && <p className="request-feedback is-success" role="status">{requestState.message}</p>}
-            </form>
-          </section>
         </section>
 
-        <section className="process-section" id="proceso">
-          <div className="section-wrap process-inner">
+        <section className="section process-section" id="proceso">
+          <div className="section-inner">
             <div className="process-heading">
               <p className="eyebrow">SENCILLO, CLARO Y SIN COMPLICACIONES</p>
               <h2>De la idea al<br /><span>lanzamiento.</span></h2>
               <p>Un proceso cercano para que siempre sepas qué está pasando y cuál es el siguiente paso.</p>
               <a
-                className="button button-light"
+                className="button button-secondary"
                 href={whatsappLink('Hola, quiero comenzar un proyecto.')}
                 rel="noreferrer"
                 target="_blank"
@@ -607,24 +752,26 @@ function App() {
           </div>
         </section>
 
-        <section className="faq-section section-wrap" id="preguntas">
-          <div className="faq-heading">
-            <p className="eyebrow">ANTES DE EMPEZAR</p>
-            <h2>¿Tienes preguntas?</h2>
-            <p>Si tienes otra duda, escríbeme y la conversamos.</p>
-            <a className="text-link" href={whatsappLink('Hola, tengo una consulta sobre tus servicios.')} rel="noreferrer" target="_blank">
-              Pregúntame por WhatsApp <Icon name="arrow" />
-            </a>
-          </div>
-          <div className="faq-list">
-            {faqs.map((faq, index) => (
-              <article className={openFaq === index ? 'faq-item is-open' : 'faq-item'} key={faq.question}>
-                <button aria-expanded={openFaq === index} onClick={() => setOpenFaq(openFaq === index ? -1 : index)} type="button">
-                  <span>{faq.question}</span><b>{openFaq === index ? '−' : '+'}</b>
-                </button>
-                {openFaq === index && <p>{faq.answer}</p>}
-              </article>
-            ))}
+        <section className="section faq-section" id="preguntas">
+          <div className="section-inner">
+            <div className="faq-heading">
+              <p className="eyebrow">ANTES DE EMPEZAR</p>
+              <h2>¿Tienes preguntas?</h2>
+              <p>Si tienes otra duda, escríbeme y la conversamos.</p>
+              <a className="text-link" href={whatsappLink('Hola, tengo una consulta sobre tus servicios.')} rel="noreferrer" target="_blank">
+                Pregúntame por WhatsApp <Icon name="arrow" />
+              </a>
+            </div>
+            <div className="faq-grid">
+              {faqs.map((faq, index) => (
+                <article className={openFaq === index ? 'faq-item is-open' : 'faq-item'} key={faq.question}>
+                  <button aria-expanded={openFaq === index} onClick={() => setOpenFaq(openFaq === index ? -1 : index)} type="button">
+                    <span>{escapeHtml(faq.question)}</span><b>{openFaq === index ? '−' : '+'}</b>
+                  </button>
+                  {openFaq === index && <p>{escapeHtml(faq.answer)}</p>}
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -648,9 +795,40 @@ function App() {
       </main>
 
       <footer className="site-footer">
-        <Brand className="footer-brand" />
-        <p>Soluciones digitales hechas con intención.</p>
-        <span>© {currentYear} NexoApp · Hecho para crecer contigo</span>
+        <div className="footer-grid">
+          <div>
+            <a className="footer-brand" href="/">NEXO<span>APP</span></a>
+            <p className="footer-desc">Soluciones digitales hechas con intención para negocios que quieren crecer.</p>
+          </div>
+          <div className="footer-col">
+            <h4>Servicios</h4>
+            <ul>
+              <li><a href="#servicios">Páginas web</a></li>
+              <li><a href="#servicios">Tiendas online</a></li>
+              <li><a href="#servicios">Reservas y turnos</a></li>
+              <li><a href="#servicios">Apps Android</a></li>
+              <li><a href="#servicios">Sistemas a medida</a></li>
+            </ul>
+          </div>
+          <div className="footer-col">
+            <h4>Negocios cubanos</h4>
+            <ul>
+              <li><a href="#servicios">Web para paladares</a></li>
+              <li><a href="#servicios">Tienda de artesanías</a></li>
+              <li><a href="#servicios">Casas particulares</a></li>
+              <li><a href="#servicios">Cuentapropistas</a></li>
+              <li><a href="#servicios">Gestión para bodegas</a></li>
+            </ul>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>© {currentYear} NexoApp · Hecho para crecer contigo</span>
+          <div className="footer-social">
+            <a href={whatsappLink('Hola, quiero consultar sobre tus servicios.')} rel="noreferrer" target="_blank" title="WhatsApp">
+              <Icon name="message" />
+            </a>
+          </div>
+        </div>
       </footer>
 
       <a
